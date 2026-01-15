@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PHHC Expressive Display Board</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --md-sys-color-background: #1A1C1E;
+            --md-sys-color-on-background: #E2E2E6;
+            --md-sys-color-surface: #2F3033;
+            --md-sys-color-primary: #D1E4FF;
+            --md-sys-color-on-primary: #003258;
+            --md-sys-color-secondary: #BBC7DB;
+            --md-sys-color-outline: #8E9199;
+        }
+
+        body {
+            background-color: var(--md-sys-color-background);
+            color: var(--md-sys-color-on-background);
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        /* Clock Section */
+        #header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        #Date {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 1.2rem;
+            color: var(--md-sys-color-secondary);
+            margin-bottom: 8px;
+        }
+
+        .clock-container {
+            font-size: 3.5rem;
+            font-weight: 500;
+            color: var(--md-sys-color-primary);
+            letter-spacing: -1px;
+        }
+
+        /* Table Container */
+        .board-card {
+            background-color: var(--md-sys-color-surface);
+            border-radius: 28px;
+            padding: 24px;
+            width: 100%;
+            max-width: 800px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th {
+            color: var(--md-sys-color-primary);
+            text-align: left;
+            padding: 16px;
+            font-family: 'Montserrat', sans-serif;
+            border-bottom: 1px solid var(--md-sys-color-outline);
+        }
+
+        td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(142, 145, 153, 0.2);
+        }
+
+        .court-chip {
+            background-color: var(--md-sys-color-primary);
+            color: var(--md-sys-color-on-primary);
+            padding: 4px 12px;
+            border-radius: 8px;
+            font-weight: 500;
+            display: inline-block;
+        }
+
+        .sr-no {
+            font-weight: 500;
+            color: #FFB4AB; /* Expressive accent for the item number */
+        }
+
+        /* Refresh Indicator */
+        #status {
+            font-size: 0.8rem;
+            margin-top: 15px;
+            color: var(--md-sys-color-outline);
+        }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div id="Date">Loading Date...</div>
+        <div class="clock-container" id="Clock">00:00:00</div>
+    </div>
+
+    <div class="board-card">
+        <table>
+            <thead>
+                <tr>
+                    <th>COURT</th>
+                    <th>SERIAL NO (SR NO)</th>
+                </tr>
+            </thead>
+            <tbody id="board-body">
+                <tr>
+                    <td colspan="2" style="text-align:center;">Fetching live data...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div id="status">Auto-refreshing board every 30 seconds</div>
+
+    <script>
+        // 1. Live Clock & Date Logic
+        function updateClock() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            
+            document.getElementById('Date').textContent = now.toLocaleDateString('en-US', options);
+            document.getElementById('Clock').textContent = now.toLocaleTimeString('en-US', { 
+                hour12: true, 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                second: '2-digit' 
+            });
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 2. Data Fetching Logic (AJAX)
+        async function fetchBoardData() {
+            const boardBody = document.getElementById('board-body');
+            const targetUrl = 'https://phhc.gov.in/display_board_all.php'; // The source URL
+            
+            try {
+                // Note: Direct fetch will fail due to CORS unless you use a proxy or host this on the same domain
+                const response = await fetch(targetUrl);
+                const html = await response.text();
+                
+                // Parse the HTML string
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+                const table = doc.getElementById('tables_input1');
+                
+                if (!table) throw new Error("Table data not found in source");
+
+                const rows = table.querySelectorAll('a[onclick*="court_no_wise_display"]');
+                let newHtml = '';
+
+                rows.forEach(link => {
+                    const courtNo = link.innerText.trim();
+                    const srNo = link.parentElement.nextElementSibling.innerText.trim();
+                    
+                    newHtml += `
+                        <tr>
+                            <td><span class="court-chip">Court ${courtNo}</span></td>
+                            <td class="sr-no">${srNo}</td>
+                        </tr>
+                    `;
+                });
+
+                boardBody.innerHTML = newHtml;
+                console.log("Board updated: " + new Date().toLocaleTimeString());
+
+            } catch (error) {
+                console.error("Fetch error:", error);
+                boardBody.innerHTML = `<tr><td colspan="2" style="color:#FFB4AB;">Error fetching live data. (Check CORS settings)</td></tr>`;
+            }
+        }
+
+        // Auto-refresh data every 30 seconds without reloading page
+        setInterval(fetchBoardData, 30000);
+        fetchBoardData(); // Initial load
+    </script>
+</body>
+</html>
